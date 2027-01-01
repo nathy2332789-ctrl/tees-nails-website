@@ -1,0 +1,373 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isBootstrappedOwner() {
+      return isVerified() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'nathy2332789@gmail.com';
+    }
+    function isAdmin() {
+      return isBootstrappedOwner() ||
+        (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+    function isNonNegNumber(val, maxVal) {
+      return (val is int || val is float) && val >= 0 && val <= maxVal;
+    }
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 60));
+    }
+
+    // Validation blueprints
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'role', 'createdAt']) &&
+        isValidId(data.uid) &&
+        isStringBounded(data.email, 3, 160) &&
+        data.role in ['owner', 'editor'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCollection(data) {
+      return data.keys().hasAll(['name', 'slug', 'description', 'swatchHex', 'sortOrder', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'slug', 'description', 'swatchHex', 'sortOrder', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isStringBounded(data.name, 1, 80) &&
+        isStringBounded(data.slug, 1, 80) &&
+        data.slug.matches('^[a-z0-9\\-]+$') &&
+        isStringBounded(data.description, 0, 320) &&
+        isStringBounded(data.swatchHex, 7, 7) &&
+        data.swatchHex.matches('^#[0-9a-fA-F]{6}$') &&
+        isNonNegNumber(data.sortOrder, 10000) &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDesign(data) {
+      return data.keys().hasAll([
+          'title', 'collectionId', 'price', 'length', 'shape',
+          'colors', 'moods', 'personalities', 'aesthetics', 'swatchHexes',
+          'description', 'customNote', 'availability', 'featured',
+          'hasPhoto', 'photoAlt', 'sortOrder', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'collectionId', 'price', 'length', 'shape',
+          'colors', 'moods', 'personalities', 'aesthetics', 'swatchHexes',
+          'description', 'customNote', 'availability', 'featured',
+          'hasPhoto', 'photoAlt', 'sortOrder', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        isStringBounded(data.title, 1, 100) &&
+        isValidId(data.collectionId) &&
+        isNonNegNumber(data.price, 1000000) &&
+        data.length in ['Short', 'Medium', 'Long', 'Extra Long'] &&
+        data.shape in ['Almond', 'Coffin', 'Square', 'Oval', 'Stiletto', 'Squoval'] &&
+        isBoundedStringList(data.colors, 6) &&
+        isBoundedStringList(data.moods, 6) &&
+        isBoundedStringList(data.personalities, 6) &&
+        isBoundedStringList(data.aesthetics, 6) &&
+        isBoundedStringList(data.swatchHexes, 4) &&
+        isStringBounded(data.description, 0, 600) &&
+        isStringBounded(data.customNote, 0, 240) &&
+        data.availability in ['Available', 'Made to Order', 'Booked Out'] &&
+        data.featured is bool &&
+        data.hasPhoto is bool &&
+        isStringBounded(data.photoAlt, 0, 180) &&
+        isNonNegNumber(data.sortOrder, 10000) &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDesignMedia(data) {
+      return data.keys().hasAll(['mimeType', 'dataUrl', 'width', 'height', 'ownerId', 'updatedAt']) &&
+        data.keys().hasOnly(['mimeType', 'dataUrl', 'width', 'height', 'ownerId', 'updatedAt']) &&
+        data.mimeType in ['image/jpeg', 'image/png', 'image/webp'] &&
+        data.dataUrl is string &&
+        data.dataUrl.size() >= 32 &&
+        data.dataUrl.size() <= 850000 &&
+        isNonNegNumber(data.width, 4000) &&
+        isNonNegNumber(data.height, 4000) &&
+        isValidId(data.ownerId) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidService(data) {
+      return data.keys().hasAll(['name', 'category', 'price', 'duration', 'description', 'isStartingPrice', 'sortOrder', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'category', 'price', 'duration', 'description', 'isStartingPrice', 'sortOrder', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isStringBounded(data.name, 1, 100) &&
+        data.category in ['Press-On Sets', 'Toe Nails & Pedicure', 'Studio Services', 'Custom Add-Ons'] &&
+        isNonNegNumber(data.price, 1000000) &&
+        isStringBounded(data.duration, 0, 60) &&
+        isStringBounded(data.description, 0, 320) &&
+        data.isStartingPrice is bool &&
+        isNonNegNumber(data.sortOrder, 10000) &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+          'brandName', 'studioSubtitle', 'heroHeadline', 'heroLead', 'heroDesignId',
+          'nailOfTheMonthDesignId', 'whatsappNumber', 'instagramHandle', 'locationLabel',
+          'currencySymbol', 'customLeadTime', 'freeDeliveryNote', 'deliveryZones',
+          'updatedBy', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'brandName', 'studioSubtitle', 'heroHeadline', 'heroLead', 'heroDesignId',
+          'nailOfTheMonthDesignId', 'whatsappNumber', 'instagramHandle', 'locationLabel',
+          'currencySymbol', 'customLeadTime', 'freeDeliveryNote', 'deliveryZones',
+          'updatedBy', 'updatedAt'
+        ]) &&
+        isStringBounded(data.brandName, 1, 80) &&
+        isStringBounded(data.studioSubtitle, 0, 120) &&
+        isStringBounded(data.heroHeadline, 1, 140) &&
+        isStringBounded(data.heroLead, 0, 320) &&
+        isStringBounded(data.heroDesignId, 0, 128) &&
+        isStringBounded(data.nailOfTheMonthDesignId, 0, 128) &&
+        isStringBounded(data.whatsappNumber, 0, 24) &&
+        isStringBounded(data.instagramHandle, 0, 64) &&
+        isStringBounded(data.locationLabel, 0, 100) &&
+        isStringBounded(data.currencySymbol, 1, 8) &&
+        isStringBounded(data.customLeadTime, 0, 80) &&
+        isStringBounded(data.freeDeliveryNote, 0, 120) &&
+        data.deliveryZones is list &&
+        data.deliveryZones.size() <= 8 &&
+        (data.deliveryZones.size() == 0 || data.deliveryZones[0] is map) &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll([
+          'customerName', 'location', 'setWorn', 'quote', 'rating',
+          'hasPhoto', 'photoAlt', 'sortOrder', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'customerName', 'location', 'setWorn', 'quote', 'rating',
+          'hasPhoto', 'photoAlt', 'sortOrder', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        isStringBounded(data.customerName, 1, 80) &&
+        isStringBounded(data.location, 0, 80) &&
+        isStringBounded(data.setWorn, 0, 100) &&
+        isStringBounded(data.quote, 1, 500) &&
+        (data.rating is int || data.rating is float) &&
+        data.rating >= 1 &&
+        data.rating <= 5 &&
+        data.hasPhoto is bool &&
+        isStringBounded(data.photoAlt, 0, 180) &&
+        isNonNegNumber(data.sortOrder, 10000) &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // /admins: Strictly restricted to verified admins / own doc
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isAdmin() || (isVerified() && request.auth.uid == adminId));
+      allow list: if isAdmin() && resource.data.uid is string;
+      allow create: if isVerified() &&
+        isValidId(adminId) &&
+        isValidAdmin(incoming()) &&
+        isBootstrappedOwner() &&
+        incoming().uid == adminId &&
+        incoming().createdAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(adminId) &&
+        isValidAdmin(incoming()) &&
+        isBootstrappedOwner() &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role']);
+      allow delete: if isValidId(adminId) && isBootstrappedOwner();
+    }
+
+    // /collections: Public non-PII catalog read; verified admin write
+    match /collections/{collectionId} {
+      allow get: if isValidId(collectionId);
+      allow list: if true;
+      allow create: if isVerified() &&
+        isValidId(collectionId) &&
+        isValidCollection(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isVerified() &&
+        isValidId(collectionId) &&
+        isValidCollection(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'slug', 'description', 'swatchHex', 'sortOrder', 'updatedAt']) &&
+        isAdmin();
+      allow delete: if isValidId(collectionId) && isAdmin();
+    }
+
+    // /designs: Public non-PII portfolio read; verified admin write + parent collection sync
+    match /designs/{designId} {
+      allow get: if isValidId(designId);
+      allow list: if true;
+      allow create: if isVerified() &&
+        isValidId(designId) &&
+        isValidDesign(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        existsAfter(/databases/$(database)/documents/collections/$(incoming().collectionId));
+      allow update: if isVerified() &&
+        isValidId(designId) &&
+        isValidDesign(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'collectionId', 'price', 'length', 'shape',
+          'colors', 'moods', 'personalities', 'aesthetics', 'swatchHexes',
+          'description', 'customNote', 'availability', 'featured',
+          'hasPhoto', 'photoAlt', 'sortOrder', 'updatedAt'
+        ]) &&
+        isAdmin() &&
+        existsAfter(/databases/$(database)/documents/collections/$(incoming().collectionId));
+      allow delete: if isValidId(designId) && isAdmin();
+    }
+
+    // /design_media: Public authentic photos; verified admin upload/delete
+    match /design_media/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if true;
+      allow create: if isVerified() &&
+        isValidId(mediaId) &&
+        isValidDesignMedia(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isVerified() &&
+        isValidId(mediaId) &&
+        isValidDesignMedia(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['mimeType', 'dataUrl', 'width', 'height', 'updatedAt']) &&
+        isAdmin();
+      allow delete: if isValidId(mediaId) && isAdmin();
+    }
+
+    // /services: Public pricing menu; verified admin write
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId);
+      allow list: if true;
+      allow create: if isVerified() &&
+        isValidId(serviceId) &&
+        isValidService(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isVerified() &&
+        isValidId(serviceId) &&
+        isValidService(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'price', 'duration', 'description', 'isStartingPrice', 'sortOrder', 'updatedAt']) &&
+        isAdmin();
+      allow delete: if isValidId(serviceId) && isAdmin();
+    }
+
+    // /settings: Public studio/delivery config; verified admin write
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if false;
+      allow create: if isVerified() &&
+        isValidId(settingId) &&
+        settingId == 'studio' &&
+        isValidSettings(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isVerified() &&
+        isValidId(settingId) &&
+        settingId == 'studio' &&
+        isValidSettings(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'brandName', 'studioSubtitle', 'heroHeadline', 'heroLead', 'heroDesignId',
+          'nailOfTheMonthDesignId', 'whatsappNumber', 'instagramHandle', 'locationLabel',
+          'currencySymbol', 'customLeadTime', 'freeDeliveryNote', 'deliveryZones',
+          'updatedBy', 'updatedAt'
+        ]) &&
+        isAdmin();
+      allow delete: if false;
+    }
+
+    // /reviews: Public genuine client reviews; verified admin write
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if true;
+      allow create: if isVerified() &&
+        isValidId(reviewId) &&
+        isValidReview(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isVerified() &&
+        isValidId(reviewId) &&
+        isValidReview(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'customerName', 'location', 'setWorn', 'quote', 'rating',
+          'hasPhoto', 'photoAlt', 'sortOrder', 'updatedAt'
+        ]) &&
+        isAdmin();
+      allow delete: if isValidId(reviewId) && isAdmin();
+    }
+
+    // /review_media: Public authentic customer nail photos; verified admin upload/delete
+    match /review_media/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if true;
+      allow create: if isVerified() &&
+        isValidId(mediaId) &&
+        isValidDesignMedia(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isVerified() &&
+        isValidId(mediaId) &&
+        isValidDesignMedia(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['mimeType', 'dataUrl', 'width', 'height', 'updatedAt']) &&
+        isAdmin();
+      allow delete: if isValidId(mediaId) && isAdmin();
+    }
+  }
+}

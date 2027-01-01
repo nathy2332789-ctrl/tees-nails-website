@@ -1,0 +1,6 @@
+{
+  "name": "Nails by Tee",
+  "description": "Luxury feminine nail brand showcase featuring an interactive Find Your Nail Personality quiz, authentic uploaded portfolio gallery, custom order builder, pricing, WhatsApp booking, and nationwide delivery.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,551 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized studio administrator record granting write access to catalog and studio settings.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the administrator."
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Verified email address of the administrator."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "editor"],
+          "description": "Role level within the studio."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was recorded."
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "Collection": {
+      "title": "Collection",
+      "description": "Curated collection grouping real nail designs by mood or style.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the collection."
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9\\-]+$",
+          "description": "URL-safe identifier for filtering."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 320,
+          "description": "Short editorial description of the collection."
+        },
+        "swatchHex": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Subtle accent colour representing the collection."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Display order index."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the creator/owner."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["name", "slug", "description", "swatchHex", "sortOrder", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Design": {
+      "title": "Design",
+      "description": "A nail design portfolio entry paired with quiz matching metadata.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Name of the nail set or design."
+        },
+        "collectionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID of the parent collection."
+        },
+        "price": {
+          "type": "number",
+          "description": "Base price for the set in the studio currency."
+        },
+        "length": {
+          "type": "string",
+          "enum": ["Short", "Medium", "Long", "Extra Long"],
+          "description": "Primary nail length."
+        },
+        "shape": {
+          "type": "string",
+          "enum": ["Almond", "Coffin", "Square", "Oval", "Stiletto", "Squoval"],
+          "description": "Primary nail shape."
+        },
+        "colors": {
+          "type": "array",
+          "description": "Up to 6 palette tags (e.g. blush, burgundy, cream)."
+        },
+        "moods": {
+          "type": "array",
+          "description": "Up to 6 matching mood tags for quiz recommendations."
+        },
+        "personalities": {
+          "type": "array",
+          "description": "Up to 6 matching personality archetypes."
+        },
+        "aesthetics": {
+          "type": "array",
+          "description": "Up to 6 finish/aesthetic descriptors."
+        },
+        "swatchHexes": {
+          "type": "array",
+          "description": "Up to 4 hex pigment swatches for neutral studio cards."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Craftsmanship and finish notes."
+        },
+        "customNote": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional note on customisation options."
+        },
+        "availability": {
+          "type": "string",
+          "enum": ["Available", "Made to Order", "Booked Out"],
+          "description": "Current ordering availability."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether highlighted in featured views."
+        },
+        "hasPhoto": {
+          "type": "boolean",
+          "description": "Whether an authentic studio photograph has been uploaded in design_media."
+        },
+        "photoAlt": {
+          "type": "string",
+          "maxLength": 180,
+          "description": "Descriptive alt text for the uploaded photograph."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Display order index."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the owner."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "title",
+        "collectionId",
+        "price",
+        "length",
+        "shape",
+        "colors",
+        "moods",
+        "personalities",
+        "aesthetics",
+        "swatchHexes",
+        "description",
+        "customNote",
+        "availability",
+        "featured",
+        "hasPhoto",
+        "photoAlt",
+        "sortOrder",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DesignMedia": {
+      "title": "DesignMedia",
+      "description": "Stores one compressed authentic nail photograph uploaded by the studio owner, keyed by design ID or hero slot.",
+      "type": "object",
+      "properties": {
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/png", "image/webp"],
+          "description": "Image MIME type."
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 850000,
+          "description": "Compressed base64 image data URL under Firestore 1 MiB limit."
+        },
+        "width": {
+          "type": "number",
+          "description": "Pixel width of the compressed image."
+        },
+        "height": {
+          "type": "number",
+          "description": "Pixel height of the compressed image."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the studio owner who uploaded the photo."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server upload timestamp."
+        }
+      },
+      "required": ["mimeType", "dataUrl", "width", "height", "ownerId", "updatedAt"]
+    },
+    "ServiceItem": {
+      "title": "ServiceItem",
+      "description": "Pricing menu item for press-on sets, in-studio appointments, or custom add-ons.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Service or set tier name."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Press-On Sets", "Toe Nails & Pedicure", "Studio Services", "Custom Add-Ons"],
+          "description": "Pricing menu grouping."
+        },
+        "price": {
+          "type": "number",
+          "description": "Starting price in the studio currency."
+        },
+        "duration": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Estimated crafting turnaround or appointment duration."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 320,
+          "description": "What is included."
+        },
+        "isStartingPrice": {
+          "type": "boolean",
+          "description": "Displays 'From' prefix when true."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Display order index."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the owner."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["name", "category", "price", "duration", "description", "isStartingPrice", "sortOrder", "ownerId", "createdAt", "updatedAt"]
+    },
+    "StudioSettings": {
+      "title": "StudioSettings",
+      "description": "Public brand, booking, and nationwide delivery configuration for Nails by Tee.",
+      "type": "object",
+      "properties": {
+        "brandName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Primary brand name."
+        },
+        "studioSubtitle": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Studio subline shown in hero and footer."
+        },
+        "heroHeadline": {
+          "type": "string",
+          "maxLength": 140,
+          "description": "Main hero headline."
+        },
+        "heroLead": {
+          "type": "string",
+          "maxLength": 320,
+          "description": "Short introductory paragraph beneath the headline."
+        },
+        "heroDesignId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional ID of a design with an uploaded photo to showcase in the hero."
+        },
+        "nailOfTheMonthDesignId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional ID of a portfolio design spotlighted as Nail of the Month."
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Digits-only international WhatsApp phone number."
+        },
+        "instagramHandle": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Instagram handle without URL."
+        },
+        "locationLabel": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "City or studio location label."
+        },
+        "currencySymbol": {
+          "type": "string",
+          "maxLength": 8,
+          "description": "Currency symbol displayed before prices."
+        },
+        "customLeadTime": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Typical turnaround time for custom sets."
+        },
+        "freeDeliveryNote": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Note on free delivery threshold or packaging."
+        },
+        "deliveryZones": {
+          "type": "array",
+          "description": "Up to 8 delivery zone objects containing region, eta, fee, and note."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who last updated studio settings."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "brandName",
+        "studioSubtitle",
+        "heroHeadline",
+        "heroLead",
+        "heroDesignId",
+        "nailOfTheMonthDesignId",
+        "whatsappNumber",
+        "instagramHandle",
+        "locationLabel",
+        "currencySymbol",
+        "customLeadTime",
+        "freeDeliveryNote",
+        "deliveryZones",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Verified genuine customer review and optional authentic client nail picture uploaded by the studio owner.",
+      "type": "object",
+      "properties": {
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Client first name or handle displayed on the review card."
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "City or country label such as Lagos or London, UK."
+        },
+        "setWorn": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Name or style of nail set the client wore."
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Genuine client feedback shared with the studio."
+        },
+        "rating": {
+          "type": "number",
+          "description": "Rating from 1 to 5."
+        },
+        "hasPhoto": {
+          "type": "boolean",
+          "description": "Whether a real client nail photo has been uploaded in review_media."
+        },
+        "photoAlt": {
+          "type": "string",
+          "maxLength": 180,
+          "description": "Accessible alt text for the real client nail photograph."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Display order index."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the studio admin who published the review."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "customerName",
+        "location",
+        "setWorn",
+        "quote",
+        "rating",
+        "hasPhoto",
+        "photoAlt",
+        "sortOrder",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReviewMedia": {
+      "title": "ReviewMedia",
+      "description": "Stores one compressed real customer nail photograph uploaded by the studio owner, keyed by review ID.",
+      "type": "object",
+      "properties": {
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/png", "image/webp"],
+          "description": "Image MIME type."
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 850000,
+          "description": "Compressed base64 image data URL under Firestore 1 MiB limit."
+        },
+        "width": {
+          "type": "number",
+          "description": "Pixel width of the compressed image."
+        },
+        "height": {
+          "type": "number",
+          "description": "Pixel height of the compressed image."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the studio admin who uploaded the photo."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server upload timestamp."
+        }
+      },
+      "required": ["mimeType", "dataUrl", "width", "height", "ownerId", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Explicit owner/admin roster granting write permission to studio collections."
+    },
+    "/collections/{collectionId}": {
+      "schema": { "$ref": "#/entities/Collection" },
+      "description": "Publicly readable curated collections editable exclusively by verified studio admins."
+    },
+    "/designs/{designId}": {
+      "schema": { "$ref": "#/entities/Design" },
+      "description": "Publicly readable portfolio designs editable exclusively by verified studio admins."
+    },
+    "/design_media/{mediaId}": {
+      "schema": { "$ref": "#/entities/DesignMedia" },
+      "description": "Publicly readable authentic nail photographs uploaded by the studio owner."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceItem" },
+      "description": "Publicly readable pricing menu items editable exclusively by verified studio admins."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StudioSettings" },
+      "description": "Publicly readable studio profile, WhatsApp booking, and nationwide/international delivery settings."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Publicly readable genuine customer reviews curated by verified studio admins."
+    },
+    "/review_media/{mediaId}": {
+      "schema": { "$ref": "#/entities/ReviewMedia" },
+      "description": "Publicly readable authentic customer nail photos uploaded by verified studio admins."
+    }
+  }
+}
