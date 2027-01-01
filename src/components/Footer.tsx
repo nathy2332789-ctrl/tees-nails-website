@@ -1,5 +1,6 @@
-import { Instagram, MessageCircle } from 'lucide-react';
+import { Instagram, Mail, MessageCircle } from 'lucide-react';
 import type { StudioSettings } from '../types';
+import { PUBLIC_CONTACT_EMAIL } from '../data/defaults';
 import { buildWhatsAppUrl } from '../lib/whatsapp';
 
 interface FooterProps {
@@ -24,7 +25,7 @@ export function Footer({ settings, onOpenStudio }: FooterProps) {
               {settings.studioSubtitle}. Every nail photograph featured in our gallery is authentic
               original work created in the studio.
             </p>
-            <div className="flex items-center gap-5 text-[13px] text-[#5A4448]">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 text-[13px] text-[#5A4448]">
               {waUrl && (
                 <a
                   href={waUrl}
@@ -47,6 +48,13 @@ export function Footer({ settings, onOpenStudio }: FooterProps) {
                   @{igHandle}
                 </a>
               )}
+              <a
+                href={`mailto:${PUBLIC_CONTACT_EMAIL}`}
+                className="inline-flex items-center gap-1.5 hover:text-[#6D2433] transition-colors"
+              >
+                <Mail className="w-4 h-4" />
+                {PUBLIC_CONTACT_EMAIL}
+              </a>
             </div>
           </div>
 

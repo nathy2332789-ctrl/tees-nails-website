@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, Check, Copy, Globe2, MapPin, MessageCircle, Package } from 'lucide-react';
+import { ArrowUpRight, Check, Copy, Globe2, Mail, MapPin, MessageCircle, Package } from 'lucide-react';
 import type { StudioSettings } from '../types';
+import { PUBLIC_CONTACT_EMAIL } from '../data/defaults';
 import { buildWhatsAppUrl } from '../lib/whatsapp';
 
 interface DeliveryBookingSectionProps {
@@ -328,6 +329,17 @@ export function DeliveryBookingSection({
                   {copied ? 'Copied' : 'Copy message instead'}
                 </button>
               )}
+
+              <p className="pt-2 border-t border-[#EFE3E0] text-[12.5px] text-[#6B5558] flex items-center justify-center gap-1.5 flex-wrap">
+                <Mail className="w-3.5 h-3.5 text-[#6D2433]" />
+                <span>Or email us:</span>
+                <a
+                  href={`mailto:${PUBLIC_CONTACT_EMAIL}`}
+                  className="font-medium text-[#2B1B1E] hover:text-[#6D2433] transition-colors"
+                >
+                  {PUBLIC_CONTACT_EMAIL}
+                </a>
+              </p>
             </div>
           </div>
         </div>

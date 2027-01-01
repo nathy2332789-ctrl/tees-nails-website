@@ -14,7 +14,7 @@
 
 1. Unauthenticated `create` on `/designs/d1` with valid schema.
 2. Signed-in non-owner (`other@example.com`, verified) `create` on `/collections/c1`.
-3. Spoofed admin email (`nathy2332789@gmail.com`) with `email_verified: false` attempting `update` on `/settings/studio`.
+3. Spoofed admin email (`t385147@gmail.com`) with `email_verified: false` attempting `update` on `/settings/studio`.
 4. Authenticated user attempting to self-insert `/admins/{theirUid}` with `role: "owner"`.
 5. Owner attempting a Shadow Update on `/designs/d1` adding ghost field `isVerified: true`.
 6. Owner attempting Value Poisoning on `/designs/d1` updating `price: "free"` (string instead of number) or `price: -50`.

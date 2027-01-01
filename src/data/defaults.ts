@@ -7,6 +7,8 @@ import type {
   StudioSettings,
 } from '../types';
 
+export const PUBLIC_CONTACT_EMAIL = 't385147@gmail.com';
+
 export const NAIL_LENGTHS: NailLength[] = ['Short', 'Medium', 'Long', 'Extra Long'];
 export const NAIL_SHAPES: NailShape[] = ['Almond', 'Coffin', 'Square', 'Oval', 'Stiletto', 'Squoval'];
 

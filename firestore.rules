@@ -25,7 +25,7 @@ service cloud.firestore {
     function isBootstrappedOwner() {
       return isVerified() &&
         request.auth.token.email is string &&
-        request.auth.token.email.lower() == 'nathy2332789@gmail.com';
+        request.auth.token.email.lower() == 't385147@gmail.com';
     }
     function isAdmin() {
       return isBootstrappedOwner() ||
