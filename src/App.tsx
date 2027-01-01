@@ -27,7 +27,6 @@ import {
   db,
   googleProvider,
   handleFirestoreError,
-  testConnection,
 } from './lib/firebase';
 import { EMPTY_QUIZ_ANSWERS } from './lib/quiz';
 import { isSafeImageDataUrl } from './lib/imageUtils';
@@ -57,6 +56,89 @@ import { Footer } from './components/Footer';
 
 const QUIZ_STORAGE_KEY = 'nailsbytee_quiz_v1';
 const SAVED_STORAGE_KEY = 'nailsbytee_saved_v1';
+const CATALOG_CACHE_KEY = 'nailsbytee_catalog_cache_v1';
+const CATALOG_MEDIA_CACHE_KEY = 'nailsbytee_media_cache_v1';
+const CATALOG_CACHE_TTL_MS = 15 * 60 * 1000;
+
+interface CachedCatalogPayload {
+  savedAt: number;
+  hasData: boolean;
+  collections: CollectionItem[];
+  designs: DesignItem[];
+  services: ServiceItem[];
+  reviews: ReviewItem[];
+  settings: StudioSettings;
+}
+
+interface CachedMediaPayload {
+  savedAt: number;
+  mediaMap: Record<string, DesignMediaItem>;
+  reviewMediaMap: Record<string, DesignMediaItem>;
+}
+
+function readCachedCatalog(): CachedCatalogPayload | null {
+  try {
+    const raw = window.localStorage.getItem(CATALOG_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedCatalogPayload>;
+    if (!parsed || typeof parsed.savedAt !== 'number') return null;
+    if (!Array.isArray(parsed.collections) || !Array.isArray(parsed.designs)) return null;
+    return {
+      savedAt: parsed.savedAt,
+      hasData: Boolean(parsed.hasData),
+      collections: parsed.collections,
+      designs: parsed.designs,
+      services: Array.isArray(parsed.services) ? parsed.services : DEFAULT_SERVICES,
+      reviews: Array.isArray(parsed.reviews) ? parsed.reviews : [],
+      settings: parsed.settings ? { ...DEFAULT_SETTINGS, ...parsed.settings } : DEFAULT_SETTINGS,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedCatalog(payload: CachedCatalogPayload): void {
+  try {
+    window.localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function readCachedMedia(): CachedMediaPayload | null {
+  try {
+    const raw = window.localStorage.getItem(CATALOG_MEDIA_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedMediaPayload>;
+    if (!parsed || typeof parsed.savedAt !== 'number') return null;
+    return {
+      savedAt: parsed.savedAt,
+      mediaMap: parsed.mediaMap && typeof parsed.mediaMap === 'object' ? parsed.mediaMap : {},
+      reviewMediaMap:
+        parsed.reviewMediaMap && typeof parsed.reviewMediaMap === 'object'
+          ? parsed.reviewMediaMap
+          : {},
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedMedia(payload: CachedMediaPayload): void {
+  try {
+    window.localStorage.setItem(CATALOG_MEDIA_CACHE_KEY, JSON.stringify(payload));
+  } catch {
+    // base64 media may exceed localStorage quota; fail silently
+  }
+}
+
+function isQuotaExceededError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const err = error as { code?: unknown; message?: unknown };
+  const code = typeof err.code === 'string' ? err.code.toLowerCase() : '';
+  const msg = typeof err.message === 'string' ? err.message.toLowerCase() : '';
+  return code === 'resource-exhausted' || msg.includes('quota exceeded') || msg.includes('quota limit');
+}
 
 function readStoredQuiz(): QuizAnswers {
   try {
@@ -111,9 +193,8 @@ function NailsByTeeApp() {
   const [studioTab, setStudioTab] = useState<StudioTab>('designs');
   const [focusDesignId, setFocusDesignId] = useState<string | null>(null);
 
-  // Boot connection check & auth listener synced with Firestore rules claims
+  // Auth listener synced with Firestore rules claims
   useEffect(() => {
-    void testConnection();
     let cancelled = false;
 
     const unsub = onAuthStateChanged(auth, async (currentUser) => {
@@ -181,10 +262,29 @@ function NailsByTeeApp() {
     };
   }, []);
 
-  // Load public catalog from Firestore once on startup
-  const loadCatalogFromFirestore = useCallback(async () => {
+  // Load public catalog from Firestore with local caching to protect daily read quota
+  const loadCatalogFromFirestore = useCallback(async (forceRefresh = true) => {
+    const cachedCatalog = readCachedCatalog();
+    const cachedMedia = readCachedMedia();
+
+    if (cachedCatalog && !forceRefresh) {
+      setDbHasData(cachedCatalog.hasData);
+      if (cachedCatalog.collections.length > 0) setCollections(cachedCatalog.collections);
+      if (cachedCatalog.designs.length > 0) setDesigns(cachedCatalog.designs);
+      if (cachedCatalog.services.length > 0) setServices(cachedCatalog.services);
+      setReviews(cachedCatalog.reviews);
+      setSettings(cachedCatalog.settings);
+      if (cachedMedia) {
+        setMediaMap(cachedMedia.mediaMap);
+        setReviewMediaMap(cachedMedia.reviewMediaMap);
+      }
+      if (Date.now() - cachedCatalog.savedAt < CATALOG_CACHE_TTL_MS) {
+        return;
+      }
+    }
+
     try {
-      const [colSnap, desSnap, srvSnap, revSnap, settingsSnap] = await Promise.all([
+      const results = await Promise.allSettled([
         getDocs(query(collection(db, 'collections'), orderBy('sortOrder', 'asc'), limit(40))),
         getDocs(query(collection(db, 'designs'), orderBy('sortOrder', 'asc'), limit(60))),
         getDocs(query(collection(db, 'services'), orderBy('sortOrder', 'asc'), limit(50))),
@@ -192,74 +292,105 @@ function NailsByTeeApp() {
         getDoc(doc(db, 'settings', 'studio')),
       ]);
 
-      const loadedCols: CollectionItem[] = colSnap.docs.map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          name: String(data.name || ''),
-          slug: String(data.slug || d.id),
-          description: String(data.description || ''),
-          swatchHex: String(data.swatchHex || '#E6C6C8'),
-          sortOrder: Number(data.sortOrder ?? 0),
-          ownerId: String(data.ownerId || ''),
-        };
-      });
+      const rejected = results.filter(
+        (r): r is PromiseRejectedResult => r.status === 'rejected',
+      );
+      if (rejected.some((r) => isQuotaExceededError(r.reason))) {
+        console.warn(
+          'Studio catalog read quota reached for today; showing cached or starter studio content until quota resets.',
+        );
+        return;
+      }
 
-      const loadedDesigns: DesignItem[] = desSnap.docs.map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          title: String(data.title || ''),
-          collectionId: String(data.collectionId || ''),
-          price: Number(data.price ?? 0),
-          length: data.length,
-          shape: data.shape,
-          colors: Array.isArray(data.colors) ? data.colors : [],
-          moods: Array.isArray(data.moods) ? data.moods : [],
-          personalities: Array.isArray(data.personalities) ? data.personalities : [],
-          aesthetics: Array.isArray(data.aesthetics) ? data.aesthetics : [],
-          swatchHexes: Array.isArray(data.swatchHexes) ? data.swatchHexes : ['#F3E6E4', '#6D2433'],
-          description: String(data.description || ''),
-          customNote: String(data.customNote || ''),
-          availability: data.availability || 'Made to Order',
-          featured: Boolean(data.featured),
-          hasPhoto: Boolean(data.hasPhoto),
-          photoAlt: String(data.photoAlt || ''),
-          sortOrder: Number(data.sortOrder ?? 0),
-          ownerId: String(data.ownerId || ''),
-        };
-      });
+      const [colRes, desRes, srvRes, revRes, settingsRes] = results;
+      const colSnap = colRes.status === 'fulfilled' ? colRes.value : null;
+      const desSnap = desRes.status === 'fulfilled' ? desRes.value : null;
+      const srvSnap = srvRes.status === 'fulfilled' ? srvRes.value : null;
+      const revSnap = revRes.status === 'fulfilled' ? revRes.value : null;
+      const settingsSnap = settingsRes.status === 'fulfilled' ? settingsRes.value : null;
 
-      const loadedServices: ServiceItem[] = srvSnap.docs.map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          name: String(data.name || ''),
-          category: data.category,
-          price: Number(data.price ?? 0),
-          duration: String(data.duration || ''),
-          description: String(data.description || ''),
-          isStartingPrice: Boolean(data.isStartingPrice),
-          sortOrder: Number(data.sortOrder ?? 0),
-          ownerId: String(data.ownerId || ''),
-        };
-      });
+      if (!colSnap && !desSnap && !srvSnap && !revSnap && !settingsSnap) {
+        const firstReason = rejected[0]?.reason;
+        console.warn('Could not load studio catalog right now:', firstReason);
+        return;
+      }
 
-      const loadedReviews: ReviewItem[] = revSnap.docs.map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          customerName: String(data.customerName || ''),
-          location: String(data.location || ''),
-          setWorn: String(data.setWorn || ''),
-          quote: String(data.quote || ''),
-          rating: Number(data.rating ?? 5),
-          hasPhoto: Boolean(data.hasPhoto),
-          photoAlt: String(data.photoAlt || ''),
-          sortOrder: Number(data.sortOrder ?? 0),
-          ownerId: String(data.ownerId || ''),
-        };
-      });
+      const loadedCols: CollectionItem[] = colSnap
+        ? colSnap.docs.map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              name: String(data.name || ''),
+              slug: String(data.slug || d.id),
+              description: String(data.description || ''),
+              swatchHex: String(data.swatchHex || '#E6C6C8'),
+              sortOrder: Number(data.sortOrder ?? 0),
+              ownerId: String(data.ownerId || ''),
+            };
+          })
+        : cachedCatalog?.collections || [];
+
+      const loadedDesigns: DesignItem[] = desSnap
+        ? desSnap.docs.map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              title: String(data.title || ''),
+              collectionId: String(data.collectionId || ''),
+              price: Number(data.price ?? 0),
+              length: data.length,
+              shape: data.shape,
+              colors: Array.isArray(data.colors) ? data.colors : [],
+              moods: Array.isArray(data.moods) ? data.moods : [],
+              personalities: Array.isArray(data.personalities) ? data.personalities : [],
+              aesthetics: Array.isArray(data.aesthetics) ? data.aesthetics : [],
+              swatchHexes: Array.isArray(data.swatchHexes) ? data.swatchHexes : ['#F3E6E4', '#6D2433'],
+              description: String(data.description || ''),
+              customNote: String(data.customNote || ''),
+              availability: data.availability || 'Made to Order',
+              featured: Boolean(data.featured),
+              hasPhoto: Boolean(data.hasPhoto),
+              photoAlt: String(data.photoAlt || ''),
+              sortOrder: Number(data.sortOrder ?? 0),
+              ownerId: String(data.ownerId || ''),
+            };
+          })
+        : cachedCatalog?.designs || [];
+
+      const loadedServices: ServiceItem[] = srvSnap
+        ? srvSnap.docs.map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              name: String(data.name || ''),
+              category: data.category,
+              price: Number(data.price ?? 0),
+              duration: String(data.duration || ''),
+              description: String(data.description || ''),
+              isStartingPrice: Boolean(data.isStartingPrice),
+              sortOrder: Number(data.sortOrder ?? 0),
+              ownerId: String(data.ownerId || ''),
+            };
+          })
+        : cachedCatalog?.services || [];
+
+      const loadedReviews: ReviewItem[] = revSnap
+        ? revSnap.docs.map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              customerName: String(data.customerName || ''),
+              location: String(data.location || ''),
+              setWorn: String(data.setWorn || ''),
+              quote: String(data.quote || ''),
+              rating: Number(data.rating ?? 5),
+              hasPhoto: Boolean(data.hasPhoto),
+              photoAlt: String(data.photoAlt || ''),
+              sortOrder: Number(data.sortOrder ?? 0),
+              ownerId: String(data.ownerId || ''),
+            };
+          })
+        : cachedCatalog?.reviews || [];
 
       const hasAny = loadedCols.length > 0 || loadedDesigns.length > 0 || loadedServices.length > 0;
       setDbHasData(hasAny);
@@ -269,9 +400,10 @@ function NailsByTeeApp() {
       if (loadedServices.length > 0) setServices(loadedServices);
       setReviews(loadedReviews);
 
-      if (settingsSnap.exists()) {
+      let nextSettings: StudioSettings = cachedCatalog?.settings || DEFAULT_SETTINGS;
+      if (settingsSnap && settingsSnap.exists()) {
         const data = settingsSnap.data();
-        setSettings({
+        nextSettings = {
           ...DEFAULT_SETTINGS,
           brandName: String(data.brandName || DEFAULT_SETTINGS.brandName),
           studioSubtitle: String(data.studioSubtitle || ''),
@@ -289,63 +421,103 @@ function NailsByTeeApp() {
             ? data.deliveryZones
             : DEFAULT_SETTINGS.deliveryZones,
           updatedBy: String(data.updatedBy || ''),
+        };
+        setSettings(nextSettings);
+      }
+
+      if (rejected.length === 0) {
+        writeCachedCatalog({
+          savedAt: Date.now(),
+          hasData: hasAny,
+          collections: loadedCols,
+          designs: loadedDesigns,
+          services: loadedServices,
+          reviews: loadedReviews,
+          settings: nextSettings,
         });
       }
 
       // Only fetch design_media when designs actually have uploaded photos.
+      let nextMedia: Record<string, DesignMediaItem> = cachedMedia?.mediaMap || {};
       const photoDesigns = loadedDesigns.filter((d) => d.hasPhoto);
       if (photoDesigns.length > 0) {
-        const mediaSnap = await getDocs(query(collection(db, 'design_media'), limit(60)));
-        const nextMedia: Record<string, DesignMediaItem> = {};
-        mediaSnap.docs.forEach((mDoc) => {
-          const m = mDoc.data();
-          if (typeof m.dataUrl === 'string' && isSafeImageDataUrl(m.dataUrl)) {
-            nextMedia[mDoc.id] = {
-              id: mDoc.id,
-              mimeType: m.mimeType,
-              dataUrl: m.dataUrl,
-              width: Number(m.width ?? 0),
-              height: Number(m.height ?? 0),
-              ownerId: String(m.ownerId || ''),
-            };
+        try {
+          const mediaSnap = await getDocs(query(collection(db, 'design_media'), limit(60)));
+          nextMedia = {};
+          mediaSnap.docs.forEach((mDoc) => {
+            const m = mDoc.data();
+            if (typeof m.dataUrl === 'string' && isSafeImageDataUrl(m.dataUrl)) {
+              nextMedia[mDoc.id] = {
+                id: mDoc.id,
+                mimeType: m.mimeType,
+                dataUrl: m.dataUrl,
+                width: Number(m.width ?? 0),
+                height: Number(m.height ?? 0),
+                ownerId: String(m.ownerId || ''),
+              };
+            }
+          });
+          setMediaMap(nextMedia);
+        } catch (mediaError) {
+          if (!isQuotaExceededError(mediaError)) {
+            console.warn('Could not load design photos right now:', mediaError);
           }
-        });
-        setMediaMap(nextMedia);
+        }
       } else {
+        nextMedia = {};
         setMediaMap({});
       }
 
       // Only fetch review_media when reviews have uploaded customer nail photos.
+      let nextRevMedia: Record<string, DesignMediaItem> = cachedMedia?.reviewMediaMap || {};
       const photoReviews = loadedReviews.filter((r) => r.hasPhoto);
       if (photoReviews.length > 0) {
-        const revMediaSnap = await getDocs(query(collection(db, 'review_media'), limit(30)));
-        const nextRevMedia: Record<string, DesignMediaItem> = {};
-        revMediaSnap.docs.forEach((mDoc) => {
-          const m = mDoc.data();
-          if (typeof m.dataUrl === 'string' && isSafeImageDataUrl(m.dataUrl)) {
-            nextRevMedia[mDoc.id] = {
-              id: mDoc.id,
-              mimeType: m.mimeType,
-              dataUrl: m.dataUrl,
-              width: Number(m.width ?? 0),
-              height: Number(m.height ?? 0),
-              ownerId: String(m.ownerId || ''),
-            };
+        try {
+          const revMediaSnap = await getDocs(query(collection(db, 'review_media'), limit(30)));
+          nextRevMedia = {};
+          revMediaSnap.docs.forEach((mDoc) => {
+            const m = mDoc.data();
+            if (typeof m.dataUrl === 'string' && isSafeImageDataUrl(m.dataUrl)) {
+              nextRevMedia[mDoc.id] = {
+                id: mDoc.id,
+                mimeType: m.mimeType,
+                dataUrl: m.dataUrl,
+                width: Number(m.width ?? 0),
+                height: Number(m.height ?? 0),
+                ownerId: String(m.ownerId || ''),
+              };
+            }
+          });
+          setReviewMediaMap(nextRevMedia);
+        } catch (revMediaError) {
+          if (!isQuotaExceededError(revMediaError)) {
+            console.warn('Could not load customer review photos right now:', revMediaError);
           }
-        });
-        setReviewMediaMap(nextRevMedia);
+        }
       } else {
+        nextRevMedia = {};
         setReviewMediaMap({});
       }
+
+      writeCachedMedia({
+        savedAt: Date.now(),
+        mediaMap: nextMedia,
+        reviewMediaMap: nextRevMedia,
+      });
     } catch (error) {
-      // Log cleanly; keep neutral starter blueprints visible so storefront stays responsive.
-      console.error('Could not load studio catalog:', error);
+      if (isQuotaExceededError(error)) {
+        console.warn(
+          'Studio catalog read quota reached for today; showing cached or starter studio content until quota resets.',
+        );
+      } else {
+        console.warn('Could not load studio catalog right now:', error);
+      }
     }
   }, []);
 
   useEffect(() => {
     if (!authReady) return;
-    void loadCatalogFromFirestore();
+    void loadCatalogFromFirestore(false);
   }, [authReady, loadCatalogFromFirestore]);
 
   // Persist visitor quiz & saved looks locally (no account required for visitors).

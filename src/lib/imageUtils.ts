@@ -6,7 +6,7 @@ export interface CompressedImageResult {
   approxBytes: number;
 }
 
-const MAX_DATA_URL_LENGTH = 840_000;
+const MAX_DATA_URL_LENGTH = 360_000;
 
 function estimateBytes(dataUrl: string): number {
   const commaIdx = dataUrl.indexOf(',');
@@ -47,11 +47,11 @@ export async function compressStudioPhoto(file: File): Promise<CompressedImageRe
   }
 
   const attempts: { maxEdge: number; quality: number; mime: 'image/webp' | 'image/jpeg' }[] = [
-    { maxEdge: 1200, quality: 0.84, mime: 'image/webp' },
-    { maxEdge: 1080, quality: 0.76, mime: 'image/webp' },
-    { maxEdge: 960, quality: 0.72, mime: 'image/jpeg' },
-    { maxEdge: 820, quality: 0.65, mime: 'image/jpeg' },
-    { maxEdge: 720, quality: 0.56, mime: 'image/jpeg' },
+    { maxEdge: 960, quality: 0.74, mime: 'image/webp' },
+    { maxEdge: 820, quality: 0.68, mime: 'image/webp' },
+    { maxEdge: 820, quality: 0.68, mime: 'image/jpeg' },
+    { maxEdge: 720, quality: 0.6, mime: 'image/jpeg' },
+    { maxEdge: 640, quality: 0.54, mime: 'image/jpeg' },
   ];
 
   for (const step of attempts) {
