@@ -4,6 +4,8 @@ import { Menu, X } from 'lucide-react';
 interface HeaderProps {
   brandName: string;
   onBookClick: () => void;
+  isOwner: boolean;
+  onOpenStudio: () => void;
 }
 
 const DESKTOP_LINKS = [
@@ -25,7 +27,7 @@ const MOBILE_LINKS = [
   { href: '#delivery', label: 'WhatsApp & Shipping' },
 ];
 
-export function Header({ brandName, onBookClick }: HeaderProps) {
+export function Header({ brandName, onBookClick, isOwner, onOpenStudio }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
@@ -92,6 +94,18 @@ export function Header({ brandName, onBookClick }: HeaderProps) {
                 {item.label}
               </a>
             ))}
+            {isOwner && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenStudio();
+                }}
+                className="py-3.5 text-left text-sm text-[#6B5558] hover:text-[#6D2433] transition-colors cursor-pointer"
+              >
+                Manage Studio
+              </button>
+            )}
           </nav>
           <button
             type="button"

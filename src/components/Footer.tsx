@@ -5,9 +5,11 @@ import { buildWhatsAppUrl } from '../lib/whatsapp';
 
 interface FooterProps {
   settings: StudioSettings;
+  isOwner: boolean;
+  onOpenStudio: () => void;
 }
 
-export function Footer({ settings }: FooterProps) {
+export function Footer({ settings, isOwner, onOpenStudio }: FooterProps) {
   const waUrl = buildWhatsAppUrl(
     settings.whatsappNumber,
     `Hello ${settings.brandName}, I'd love to inquire about a custom nail set.`,
@@ -74,6 +76,17 @@ export function Footer({ settings }: FooterProps) {
               <li><a href="#sizing-guide" className="hover:text-[#6D2433] transition-colors">Press-On Sizing Guide</a></li>
               <li><a href="#aftercare" className="hover:text-[#6D2433] transition-colors">Aftercare Instructions</a></li>
               <li><a href="#delivery" className="hover:text-[#6D2433] transition-colors">Nigeria &amp; International Shipping</a></li>
+              {isOwner && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={onOpenStudio}
+                    className="hover:text-[#6D2433] transition-colors cursor-pointer"
+                  >
+                    Owner Studio Manager
+                  </button>
+                </li>
+              )}
             </ul>
           </div>
         </div>

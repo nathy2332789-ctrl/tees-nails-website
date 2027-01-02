@@ -1055,6 +1055,8 @@ function NailsByTeeApp() {
       <Header
         brandName={settings.brandName}
         onBookClick={() => scrollToSection('delivery')}
+        isOwner={ownerCheckReady && isOwner}
+        onOpenStudio={() => openStudioManager('designs')}
       />
 
       <main className="flex-1">
@@ -1097,7 +1099,8 @@ function NailsByTeeApp() {
           savedIds={savedIds}
           onToggleSave={toggleSaveDesign}
           onOpenDesign={(d) => setActiveDesign({ design: d })}
-          isOwner={isOwner}
+          onOpenStudio={() => openStudioManager('designs')}
+          isOwner={ownerCheckReady && isOwner}
           onOwnerUploadPhoto={(d) => openStudioManager('designs', d.id)}
         />
 
@@ -1143,7 +1146,11 @@ function NailsByTeeApp() {
         />
       </main>
 
-      <Footer settings={settings} />
+      <Footer
+        settings={settings}
+        isOwner={ownerCheckReady && isOwner}
+        onOpenStudio={() => openStudioManager('designs')}
+      />
 
       {activeDesign && (
         <DesignModal
