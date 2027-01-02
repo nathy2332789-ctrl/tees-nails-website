@@ -56,6 +56,15 @@ import { Footer } from './components/Footer';
 
 const QUIZ_STORAGE_KEY = 'nailsbytee_quiz_v1';
 const SAVED_STORAGE_KEY = 'nailsbytee_saved_v1';
+const STUDIO_MANAGER_PATHS = new Set(['/studio-manager', '/studio']);
+const STUDIO_MANAGER_HASHES = new Set(['#studio-manager', '#studio']);
+
+function isStudioManagerRoute(): boolean {
+  if (typeof window === 'undefined') return false;
+  const pathname = window.location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
+  const hash = window.location.hash.trim().toLowerCase();
+  return STUDIO_MANAGER_PATHS.has(pathname) || STUDIO_MANAGER_HASHES.has(hash);
+}
 const CATALOG_CACHE_KEY = 'nailsbytee_catalog_cache_v1';
 const CATALOG_MEDIA_CACHE_KEY = 'nailsbytee_media_cache_v1';
 const CATALOG_CACHE_TTL_MS = 15 * 60 * 1000;
@@ -189,9 +198,23 @@ function NailsByTeeApp() {
     personality?: string;
   } | null>(null);
 
-  const [studioOpen, setStudioOpen] = useState(false);
+  const [studioOpen, setStudioOpen] = useState(() => isStudioManagerRoute());
   const [studioTab, setStudioTab] = useState<StudioTab>('designs');
   const [focusDesignId, setFocusDesignId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const syncRoute = () => {
+      if (isStudioManagerRoute()) {
+        setStudioOpen(true);
+      }
+    };
+    window.addEventListener('hashchange', syncRoute);
+    window.addEventListener('popstate', syncRoute);
+    return () => {
+      window.removeEventListener('hashchange', syncRoute);
+      window.removeEventListener('popstate', syncRoute);
+    };
+  }, []);
 
   // Auth listener synced with Firestore rules claims
   useEffect(() => {
@@ -1032,7 +1055,6 @@ function NailsByTeeApp() {
       <Header
         brandName={settings.brandName}
         onBookClick={() => scrollToSection('delivery')}
-        onOpenStudio={() => openStudioManager('designs')}
       />
 
       <main className="flex-1">
@@ -1075,7 +1097,6 @@ function NailsByTeeApp() {
           savedIds={savedIds}
           onToggleSave={toggleSaveDesign}
           onOpenDesign={(d) => setActiveDesign({ design: d })}
-          onOpenStudio={() => openStudioManager('designs')}
           isOwner={isOwner}
           onOwnerUploadPhoto={(d) => openStudioManager('designs', d.id)}
         />
@@ -1122,10 +1143,7 @@ function NailsByTeeApp() {
         />
       </main>
 
-      <Footer
-        settings={settings}
-        onOpenStudio={() => openStudioManager('designs')}
-      />
+      <Footer settings={settings} />
 
       {activeDesign && (
         <DesignModal
@@ -1156,7 +1174,6 @@ function NailsByTeeApp() {
           ownerCheckReady={ownerCheckReady}
           signedInEmail={tokenEmail || user?.email || ''}
           signedInEmailVerified={tokenEmailVerified}
-          configuredOwnerEmail={OWNER_EMAIL}
           isUsingDatabase={dbHasData}
           collections={collections}
           designs={designs}
@@ -1180,6 +1197,9 @@ function NailsByTeeApp() {
           onClose={() => {
             setStudioOpen(false);
             setFocusDesignId(null);
+            if (isStudioManagerRoute()) {
+              window.history.replaceState(null, '', '/');
+            }
           }}
         />
       )}

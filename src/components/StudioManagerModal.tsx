@@ -46,7 +46,6 @@ interface StudioManagerModalProps {
   ownerCheckReady: boolean;
   signedInEmail: string;
   signedInEmailVerified: boolean;
-  configuredOwnerEmail: string;
   isUsingDatabase: boolean;
   collections: CollectionItem[];
   designs: DesignItem[];
@@ -88,7 +87,6 @@ export function StudioManagerModal({
   ownerCheckReady,
   signedInEmail,
   signedInEmailVerified,
-  configuredOwnerEmail,
   isUsingDatabase,
   collections,
   designs,
@@ -605,9 +603,9 @@ export function StudioManagerModal({
                   <p className="text-sm text-[#6B5558] leading-relaxed mb-5">
                     {user
                       ? !signedInEmailVerified
-                        ? `Your signed-in account (${signedInEmail || user.email || 'unknown'}) is not reporting a verified email address. Please verify your email or sign in with a verified Google account.`
-                        : `You are signed in as ${signedInEmail || user.email || 'unknown'}, which does not match the configured verified studio owner account (${configuredOwnerEmail}).`
-                      : 'Sign in with your verified Google account to upload real nail photos, add designs, edit pricing, and configure WhatsApp booking.'}
+                        ? `Your signed-in account (${signedInEmail || user.email || 'unknown'}) is not reporting a verified email address. Please verify your email or sign in with an authorised studio Google account.`
+                        : `You are signed in as ${signedInEmail || user.email || 'unknown'}, which is not authorised to access the Studio Manager.`
+                      : 'Sign in with your authorised Google account to upload real nail photos, add designs, edit pricing, and configure WhatsApp booking.'}
                   </p>
                   {user && (
                     <div className="mb-6 p-3.5 bg-[#FCF9F7] border border-[#E6D6D3] text-left text-xs text-[#5A4448] space-y-1.5">
@@ -621,12 +619,6 @@ export function StudioManagerModal({
                         <span className="text-[#8A7376]">Email verified:</span>{' '}
                         <span className="font-medium text-[#2B1B1E]">
                           {signedInEmailVerified ? 'Yes' : 'No'}
-                        </span>
-                      </p>
-                      <p>
-                        <span className="text-[#8A7376]">Owner account:</span>{' '}
-                        <span className="font-medium text-[#2B1B1E] break-all">
-                          {configuredOwnerEmail}
                         </span>
                       </p>
                     </div>

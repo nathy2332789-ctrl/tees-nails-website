@@ -78,7 +78,9 @@ export function ReviewsSection({
               },
               {
                 title: 'Customer Nail Photo',
-                subtitle: 'Real client manicure and toe-nail photos uploaded in Studio Manager appear here.',
+                subtitle: isOwner
+                  ? 'Real client manicure and toe-nail photos uploaded in Studio Manager appear here.'
+                  : 'Real client manicure and toe-nail photographs will appear here as they are shared.',
               },
               {
                 title: 'Client Fit & Delivery Note',

@@ -85,7 +85,11 @@ export function CollectionsSection({
               ) : (
                 <StudioPlaceholder
                   title={nailOfTheMonth.title}
-                  subtitle="Upload your authentic photo of this month's signature set in Studio Manager."
+                  subtitle={
+                    isOwner
+                      ? "Upload your authentic photo of this month's signature set in Studio Manager."
+                      : 'Authentic studio photograph coming soon.'
+                  }
                   swatches={nailOfTheMonth.swatchHexes}
                   isOwner={isOwner}
                   onUploadClick={() => onOwnerUploadPhoto(nailOfTheMonth)}

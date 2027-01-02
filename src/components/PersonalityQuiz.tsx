@@ -346,8 +346,9 @@ export function PersonalityQuiz({
 
               {recommendations.length === 0 ? (
                 <div className="bg-white border border-[#E6D6D3] p-8 text-center text-[#6B5558]">
-                  No designs are currently listed. Add your real nail designs in Studio Manager to
-                  populate personalised recommendations.
+                  {isOwner
+                    ? 'No designs are currently listed. Add your real nail designs in Studio Manager to populate personalised recommendations.'
+                    : 'New nail designs are coming soon. Please check back shortly or message us on WhatsApp for custom sets.'}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-7">

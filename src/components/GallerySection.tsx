@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Heart, Settings2, SlidersHorizontal } from 'lucide-react';
+import { Heart, SlidersHorizontal } from 'lucide-react';
 import type {
   CollectionItem,
   DesignItem,
@@ -23,7 +23,6 @@ interface GallerySectionProps {
   savedIds: string[];
   onToggleSave: (designId: string) => void;
   onOpenDesign: (design: DesignItem) => void;
-  onOpenStudio: () => void;
   isOwner: boolean;
   onOwnerUploadPhoto: (design: DesignItem) => void;
 }
@@ -40,7 +39,6 @@ export function GallerySection({
   savedIds,
   onToggleSave,
   onOpenDesign,
-  onOpenStudio,
   isOwner,
   onOwnerUploadPhoto,
 }: GallerySectionProps) {
@@ -103,18 +101,11 @@ export function GallerySection({
             <p className="text-[14.5px] text-[#6B5558] leading-relaxed">
               {realPhotoCount > 0
                 ? `Showing ${realPhotoCount} uploaded studio ${realPhotoCount === 1 ? 'photograph' : 'photographs'} alongside upcoming design slots.`
-                : 'Clean studio placeholders are ready for your real photographs. Upload your work anytime in Studio Manager.'}
+                : isOwner
+                  ? 'Clean studio placeholders are ready for your real photographs. Upload your work anytime in Studio Manager.'
+                  : 'Clean studio placeholders reserved for authentic nail photographs as new sets are released.'}
             </p>
           </div>
-
-          <button
-            type="button"
-            onClick={onOpenStudio}
-            className="inline-flex items-center gap-2 px-4 py-2.5 border border-[#D8C2BE] bg-white text-[#2B1B1E] text-[13px] font-medium hover:border-[#6D2433] hover:text-[#6D2433] transition-colors self-start md:self-auto whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Settings2 className="w-4 h-4" />
-            Manage Studio
-          </button>
         </div>
 
         {/* Collection filter bar + secondary toggles */}
